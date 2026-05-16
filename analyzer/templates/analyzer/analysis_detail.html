@@ -1,0 +1,558 @@
+{% extends "analyzer/base.html" %}
+{% block title %}{{ result.candidate_name|default:"Resume" }} Analysis — ResumeIQ{% endblock %}
+
+{% block extra_css %}
+<style>
+    .result-header {
+        background: linear-gradient(135deg, #0d1520 0%, #111c2e 100%);
+        border: 1px solid var(--border-2);
+        border-radius: 16px;
+        padding: 2rem;
+        margin-bottom: 1.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .result-header::before {
+        content: '';
+        position: absolute;
+        top: -60px; right: -60px;
+        width: 240px; height: 240px;
+        background: radial-gradient(circle, rgba(0,212,255,0.08), transparent 65%);
+        pointer-events: none;
+    }
+
+    .candidate-name {
+        font-size: clamp(1.4rem, 4vw, 2.2rem);
+        font-weight: 800;
+        line-height: 1.1;
+        margin-bottom: 0.3rem;
+    }
+
+    .candidate-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+    }
+
+    .meta-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        font-family: var(--font-mono);
+    }
+
+    /* Score section */
+    .scores-grid {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr 1fr;
+        gap: 1.25rem;
+        align-items: center;
+    }
+
+    .main-score {
+        text-align: center;
+        padding: 1.5rem;
+    }
+
+    .score-circle {
+        width: 120px; height: 120px;
+        position: relative;
+        margin: 0 auto 1rem;
+    }
+
+    .score-svg { transform: rotate(-90deg); }
+
+    .score-circle-center {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+    }
+
+    .score-big {
+        font-family: var(--font-display);
+        font-size: 1.8rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .score-grade-label {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+    }
+
+    .sub-score {
+        padding: 1rem;
+    }
+
+    .sub-score-label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+    }
+
+    .sub-score-val {
+        font-family: var(--font-display);
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-bottom: 0.4rem;
+    }
+
+    /* Recommendation banner */
+    .rec-banner {
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .rec-strong-yes { background: rgba(0,229,160,0.08); border: 1px solid rgba(0,229,160,0.25); }
+    .rec-yes { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.25); }
+    .rec-maybe { background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.25); }
+    .rec-no { background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.25); }
+    .rec-strong-no { background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.25); }
+
+    /* Content sections */
+    .analysis-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.25rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .section-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .section-card-header {
+        padding: 0.9rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        background: var(--bg-3);
+    }
+
+    .section-card-body { padding: 1.25rem; }
+
+    .list-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        padding: 0.6rem 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.85rem;
+        color: var(--text-dim);
+        line-height: 1.5;
+    }
+
+    .list-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .list-icon { flex-shrink: 0; font-size: 0.9rem; margin-top: 1px; }
+
+    /* Skills */
+    .skills-cloud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .skill-tag {
+        padding: 0.25rem 0.65rem;
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text-dim);
+        transition: all 0.15s;
+    }
+
+    .skill-tag:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    .skill-tag.missing {
+        border-color: rgba(248,113,113,0.3);
+        background: rgba(248,113,113,0.06);
+        color: var(--red);
+    }
+
+    /* Interview questions */
+    .interview-q {
+        display: flex;
+        gap: 0.75rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .interview-q:last-child { border-bottom: none; }
+
+    .q-num {
+        width: 22px; height: 22px;
+        border-radius: 5px;
+        background: rgba(167,139,250,0.1);
+        border: 1px solid rgba(167,139,250,0.2);
+        color: var(--purple);
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+
+    .q-text { font-size: 0.83rem; color: var(--text-dim); line-height: 1.5; }
+
+    /* Action bar */
+    .action-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    /* Summary */
+    .summary-text {
+        font-size: 0.9rem;
+        color: var(--text-dim);
+        line-height: 1.8;
+        padding: 1rem;
+        background: var(--bg-3);
+        border-radius: 8px;
+        border-left: 3px solid var(--accent);
+        margin-bottom: 1.25rem;
+    }
+
+    /* Meta info */
+    .analysis-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Action bar -->
+<div class="action-bar">
+    <div>
+        <a href="{% url 'analysis_list' %}" class="btn btn-outline" style="font-size:0.8rem; padding:0.4rem 0.8rem;">← Back to List</a>
+    </div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a href="{% url 'upload_resume' %}" class="btn btn-outline" style="font-size:0.8rem; padding:0.4rem 0.8rem;">🔄 New Analysis</a>
+        <form method="POST" action="{% url 'delete_analysis' result.id %}" style="display:inline;" onsubmit="return confirm('Delete this analysis?')">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger" style="font-size:0.8rem; padding:0.4rem 0.8rem;">🗑 Delete</button>
+        </form>
+    </div>
+</div>
+
+<!-- Result Header -->
+<div class="result-header mb-3">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <div class="section-title">Analysis Result</div>
+            <div class="candidate-name">
+                {% if result.candidate_name %}{{ result.candidate_name }}{% else %}Resume Analysis{% endif %}
+            </div>
+            {% if result.current_role %}
+            <div style="color:var(--text-dim); font-size:0.9rem; margin-top:0.2rem;">{{ result.current_role }}</div>
+            {% endif %}
+            <div class="candidate-meta">
+                {% if result.email %}<span class="meta-item">✉ {{ result.email }}</span>{% endif %}
+                {% if result.phone %}<span class="meta-item">📱 {{ result.phone }}</span>{% endif %}
+                {% if result.location %}<span class="meta-item">📍 {{ result.location }}</span>{% endif %}
+                {% if result.years_of_experience %}<span class="meta-item">⏱ {{ result.years_of_experience }}y exp</span>{% endif %}
+            </div>
+            <div class="analysis-meta">
+                <span class="badge badge-blue">🤖 {{ result.ollama_model }}</span>
+                {% if result.analysis_duration %}
+                <span class="badge" style="background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border);">⚡ {{ result.analysis_duration|floatformat:1 }}s</span>
+                {% endif %}
+                <span class="badge" style="background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border);">📅 {{ result.created_at|date:"M d, Y H:i" }}</span>
+                {% if result.job_description %}
+                <span class="badge badge-purple">💼 {{ result.job_description.title }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <!-- Score circle -->
+        <div style="text-align:center;">
+            <div class="score-circle">
+                <svg class="score-svg" width="120" height="120" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="var(--border)" stroke-width="8"/>
+                    <circle cx="60" cy="60" r="50" fill="none"
+                        stroke="{% if result.overall_score >= 85 %}var(--green){% elif result.overall_score >= 70 %}var(--accent){% elif result.overall_score >= 55 %}var(--amber){% else %}var(--red){% endif %}"
+                        stroke-width="8"
+                        stroke-dasharray="{{ result.overall_score|default:0|floatformat:0 }} 314.16"
+                        stroke-linecap="round"
+                        style="transition: stroke-dasharray 1.5s ease;"
+                        id="scoreCircle"/>
+                </svg>
+                <div class="score-circle-center">
+                    <div class="score-big" style="color:{% if result.overall_score >= 85 %}var(--green){% elif result.overall_score >= 70 %}var(--accent){% elif result.overall_score >= 55 %}var(--amber){% else %}var(--red){% endif %}">
+                        {{ result.overall_score|floatformat:0|default:"—" }}
+                    </div>
+                    <div class="score-grade-label">Grade {{ score_grade }}</div>
+                </div>
+            </div>
+            <div style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-mono);">Overall Score</div>
+        </div>
+    </div>
+</div>
+
+<!-- Hiring Recommendation -->
+{% if result.hiring_recommendation %}
+<div class="rec-banner rec-{{ result.hiring_recommendation }} mb-3">
+    <div>
+        <div style="font-size:0.7rem; font-family:var(--font-mono); text-transform:uppercase; letter-spacing:0.1em; opacity:0.7; margin-bottom:0.3rem;">AI Hiring Recommendation</div>
+        <div style="font-family:var(--font-display); font-size:1.1rem; font-weight:700;">
+            {% if result.hiring_recommendation == 'strong_yes' %}✅ Strong Yes — Highly Recommended
+            {% elif result.hiring_recommendation == 'yes' %}👍 Yes — Recommended
+            {% elif result.hiring_recommendation == 'maybe' %}🤔 Maybe — Consider Carefully
+            {% elif result.hiring_recommendation == 'no' %}👎 No — Not Recommended
+            {% elif result.hiring_recommendation == 'strong_no' %}❌ Strong No — Do Not Proceed
+            {% endif %}
+        </div>
+    </div>
+    {% if result.overall_score %}
+    <div style="text-align:right;">
+        <div style="font-size:0.72rem; font-family:var(--font-mono); opacity:0.6; margin-bottom:0.25rem;">Match Score</div>
+        <div style="font-family:var(--font-display); font-size:1.8rem; font-weight:800;">{{ result.overall_score|floatformat:0 }}%</div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Sub-scores -->
+<div class="card mb-3" style="padding:1.5rem;">
+    <div class="section-title mb-2">Score Breakdown</div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem;">
+        {% with scores=result.skills_match_score|default:0 %}
+        <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                <span style="font-size:0.8rem; color:var(--text-dim);">Skills Match</span>
+                <span style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent);">{{ result.skills_match_score|floatformat:0|default:"—" }}%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width:{{ result.skills_match_score|default:0 }}%"></div>
+            </div>
+        </div>
+        {% endwith %}
+        <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                <span style="font-size:0.8rem; color:var(--text-dim);">Experience</span>
+                <span style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent);">{{ result.experience_score|floatformat:0|default:"—" }}%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width:{{ result.experience_score|default:0 }}%"></div>
+            </div>
+        </div>
+        <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                <span style="font-size:0.8rem; color:var(--text-dim);">Education</span>
+                <span style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent);">{{ result.education_score|floatformat:0|default:"—" }}%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width:{{ result.education_score|default:0 }}%"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary -->
+{% if result.summary %}
+<div class="summary-text mb-2">💡 {{ result.summary }}</div>
+{% endif %}
+
+<!-- Main analysis grid -->
+<div class="analysis-grid">
+    <!-- Strengths -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <span>✅</span>
+            <h4 style="font-size:0.9rem;">Strengths</h4>
+            <span class="badge badge-green" style="margin-left:auto;">{{ strengths|length }}</span>
+        </div>
+        <div class="section-card-body">
+            {% if strengths %}
+                {% for item in strengths %}
+                <div class="list-item">
+                    <span class="list-icon text-green">✦</span>
+                    <span>{{ item }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-muted text-sm">No strengths identified.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Weaknesses -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <span>⚠️</span>
+            <h4 style="font-size:0.9rem;">Areas to Improve</h4>
+            <span class="badge badge-amber" style="margin-left:auto;">{{ weaknesses|length }}</span>
+        </div>
+        <div class="section-card-body">
+            {% if weaknesses %}
+                {% for item in weaknesses %}
+                <div class="list-item">
+                    <span class="list-icon text-amber">▸</span>
+                    <span>{{ item }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-muted text-sm">No weaknesses identified.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="analysis-grid">
+    <!-- Recommendations -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <span>🎯</span>
+            <h4 style="font-size:0.9rem;">Recommendations</h4>
+        </div>
+        <div class="section-card-body">
+            {% if recommendations %}
+                {% for item in recommendations %}
+                <div class="list-item">
+                    <span class="list-icon" style="color:var(--purple);">→</span>
+                    <span>{{ item }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-muted text-sm">No recommendations.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Skills -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <span>🛠</span>
+            <h4 style="font-size:0.9rem;">Skills Profile</h4>
+        </div>
+        <div class="section-card-body">
+            {% if skills %}
+            <div style="margin-bottom:0.75rem;">
+                <div style="font-size:0.72rem; font-family:var(--font-mono); color:var(--text-muted); margin-bottom:0.5rem;">IDENTIFIED SKILLS</div>
+                <div class="skills-cloud">
+                    {% for skill in skills %}
+                    <span class="skill-tag">{{ skill }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% if missing_skills %}
+            <div>
+                <div style="font-size:0.72rem; font-family:var(--font-mono); color:var(--red); margin-bottom:0.5rem; opacity:0.8;">MISSING SKILLS</div>
+                <div class="skills-cloud">
+                    {% for skill in missing_skills %}
+                    <span class="skill-tag missing">✗ {{ skill }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% if not skills and not missing_skills %}
+            <div class="text-muted text-sm">No skills data extracted.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Education & Interview Questions -->
+<div class="analysis-grid mb-3">
+    <!-- Education -->
+    {% if result.education %}
+    <div class="section-card">
+        <div class="section-card-header">
+            <span>🎓</span>
+            <h4 style="font-size:0.9rem;">Education</h4>
+        </div>
+        <div class="section-card-body">
+            <div style="font-size:0.85rem; color:var(--text-dim);">{{ result.education }}</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Interview Questions -->
+    <div class="section-card">
+        <div class="section-card-header">
+            <span>💬</span>
+            <h4 style="font-size:0.9rem;">Suggested Interview Questions</h4>
+            <span class="badge badge-purple" style="margin-left:auto;">AI Generated</span>
+        </div>
+        <div class="section-card-body">
+            {% if result.raw_llm_response %}
+                {% comment %}Parse interview questions from raw data{% endcomment %}
+                <div class="text-dim text-sm">
+                    <em>Interview questions are embedded in the full analysis. See the raw LLM output below or re-run analysis for structured question output.</em>
+                </div>
+            {% else %}
+                <div class="text-muted text-sm">No interview questions generated.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Raw LLM response (collapsible) -->
+<div class="card" style="margin-top:1rem;">
+    <div style="display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="toggleRaw()">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+            <span class="font-mono text-xs text-muted">🤖 Raw phi Response</span>
+            <span class="badge" style="background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border);">{{ result.ollama_model }}</span>
+        </div>
+        <span class="text-muted text-xs" id="rawToggleText">Show ▼</span>
+    </div>
+    <div id="rawContent" style="display:none; margin-top:1rem;">
+        <pre style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted); white-space:pre-wrap; background:var(--bg-3); padding:1rem; border-radius:8px; border:1px solid var(--border); overflow:auto; max-height:300px;">{{ result.raw_llm_response|default:"No raw response saved." }}</pre>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Animate score circle on load
+    window.addEventListener('load', () => {
+        const circle = document.getElementById('scoreCircle');
+        if (circle) {
+            const score = {{ result.overall_score|default:0 }};
+            const circumference = 2 * Math.PI * 50; // r=50
+            setTimeout(() => {
+                circle.style.strokeDasharray = `${(score / 100) * circumference} ${circumference}`;
+            }, 200);
+        }
+    });
+
+    function toggleRaw() {
+        const content = document.getElementById('rawContent');
+        const toggle = document.getElementById('rawToggleText');
+        const visible = content.style.display !== 'none';
+        content.style.display = visible ? 'none' : 'block';
+        toggle.textContent = visible ? 'Show ▼' : 'Hide ▲';
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,488 @@
+{% extends "analyzer/base.html" %}
+
+{% block title %}Dashboard — ResumeIQ{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hero {
+        text-align: center;
+        padding: 3rem 0 2rem;
+        position: relative;
+    }
+
+    .hero-eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.6rem;
+    }
+
+    .hero-eyebrow::before,
+    .hero-eyebrow::after {
+        content: '';
+        height: 1px;
+        width: 40px;
+        background: var(--accent);
+        opacity: 0.5;
+    }
+
+    .hero h1 {
+        font-size: clamp(2rem, 5vw, 3.5rem);
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 1rem;
+        line-height: 1.1;
+    }
+
+    .hero-sub {
+        font-size: 1rem;
+        color: var(--text-muted);
+        max-width: 500px;
+        margin: 0 auto 2rem;
+        line-height: 1.7;
+    }
+
+    .hero-actions {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .btn-hero {
+        padding: 0.75rem 2rem;
+        font-size: 0.9rem;
+        font-weight: 700;
+        border-radius: 10px;
+    }
+
+    /* Stats row */
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.25rem;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.2s;
+    }
+
+    .stat-card:hover {
+        border-color: var(--border-2);
+        transform: translateY(-2px);
+    }
+
+    .stat-card::after {
+        content: '';
+        position: absolute;
+        bottom: 0; left: 0; right: 0;
+        height: 2px;
+        background: var(--accent-color, var(--accent));
+        opacity: 0.5;
+    }
+
+    .stat-icon {
+        font-size: 1.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .stat-value {
+        font-family: var(--font-display);
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+        margin-bottom: 0.25rem;
+        color: var(--accent-color, var(--text));
+    }
+
+    .stat-label {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+    }
+
+    /* Ollama status card */
+    .ollama-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .ollama-info {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .ollama-icon {
+        width: 44px; height: 44px;
+        background: linear-gradient(135deg, #1e2a3a, #243348);
+        border: 1px solid var(--border-2);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+    }
+
+    .model-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 0.2rem 0.6rem;
+        background: rgba(0,212,255,0.08);
+        border: 1px solid rgba(0,212,255,0.2);
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--accent);
+        margin: 2px;
+    }
+
+    /* Recent analyses */
+    .analysis-row {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr 1fr auto;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        transition: background 0.15s;
+    }
+
+    .analysis-row:last-child { border-bottom: none; }
+    .analysis-row:hover { background: rgba(255,255,255,0.02); }
+
+    .analysis-name {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .analysis-role {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+    }
+
+    .score-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px; height: 48px;
+        border-radius: 50%;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 0.9rem;
+        border: 2px solid;
+    }
+
+    .score-pill.grade-a { color: var(--green); border-color: rgba(0,229,160,0.4); background: rgba(0,229,160,0.08); }
+    .score-pill.grade-b { color: var(--accent); border-color: rgba(0,212,255,0.4); background: rgba(0,212,255,0.08); }
+    .score-pill.grade-c { color: var(--amber); border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.08); }
+    .score-pill.grade-d { color: #fb923c; border-color: rgba(251,146,60,0.4); background: rgba(251,146,60,0.08); }
+    .score-pill.grade-f { color: var(--red); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.08); }
+
+    /* Quick upload panel */
+    .quick-panel {
+        background: linear-gradient(135deg, #0d1520, #111c2e);
+        border: 1px solid var(--border-2);
+        border-radius: 14px;
+        padding: 2rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .quick-panel::before {
+        content: '';
+        position: absolute;
+        top: -40px; right: -40px;
+        width: 160px; height: 160px;
+        background: radial-gradient(circle, rgba(0,212,255,0.12), transparent 70%);
+        pointer-events: none;
+    }
+
+    .drop-zone {
+        border: 2px dashed var(--border-2);
+        border-radius: 10px;
+        padding: 2.5rem 1.5rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        background: rgba(255,255,255,0.01);
+        position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+        border-color: var(--accent);
+        background: var(--accent-glow);
+    }
+
+    .drop-icon { font-size: 2rem; margin-bottom: 0.75rem; }
+
+    .drop-text {
+        font-size: 0.85rem;
+        color: var(--text-dim);
+        margin-bottom: 0.5rem;
+    }
+
+    .drop-formats {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+    }
+
+    .drop-input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+    }
+
+    .features-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-top: 1.25rem;
+    }
+
+    .feature-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        font-size: 0.8rem;
+        color: var(--text-dim);
+    }
+
+    .feature-item .fi { color: var(--accent); font-size: 0.9rem; }
+
+    /* Section headers */
+    .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="hero">
+    <div class="hero-eyebrow">⚡ Powered by Ollama phi Model</div>
+    <h1>AI Resume Intelligence<br>at Your Fingertips</h1>
+    <p class="hero-sub">Upload any resume and get instant deep analysis, skill gap detection, scoring, and actionable recommendations powered by local AI.</p>
+    <div class="hero-actions">
+        <a href="{% url 'upload_resume' %}" class="btn btn-primary btn-hero">
+            <span>🚀</span> Analyze a Resume
+        </a>
+        <a href="{% url 'analysis_list' %}" class="btn btn-outline btn-hero">
+            <span>📋</span> View All Analyses
+        </a>
+    </div>
+</div>
+
+<!-- Ollama Status -->
+<div class="ollama-card mb-3">
+    <div class="ollama-info">
+        <div class="ollama-icon">🤖</div>
+        <div>
+            <div style="font-weight:600; font-size:0.9rem; margin-bottom:0.2rem;">Ollama LLM Engine</div>
+            <div style="font-size:0.78rem; color:var(--text-muted); font-family:var(--font-mono);">localhost:11434</div>
+        </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+        <div>
+            <div style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-mono); margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:0.1em;">Available Models</div>
+            <div>
+                {% if available_models %}
+                    {% for model in available_models %}
+                        <span class="model-tag">⬡ {{ model }}</span>
+                    {% endfor %}
+                {% else %}
+                    <span class="model-tag" style="color:var(--text-muted);">No models found</span>
+                {% endif %}
+            </div>
+        </div>
+        <div>
+            {% if ollama_connected %}
+                <span class="badge badge-green">● Connected</span>
+            {% else %}
+                <span class="badge badge-red">● Offline</span>
+            {% endif %}
+        </div>
+    </div>
+    {% if not ollama_connected %}
+    <div class="alert alert-warn" style="margin:0; font-size:0.8rem;">
+        ⚠️ Run: <code style="font-family:var(--font-mono); background:rgba(0,0,0,0.3); padding:1px 6px; border-radius:4px;">ollama serve</code> and <code style="font-family:var(--font-mono); background:rgba(0,0,0,0.3); padding:1px 6px; border-radius:4px;">ollama pull phi</code>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Stats -->
+<div class="stats-row mb-3">
+    <div class="stat-card" style="--accent-color: var(--accent)">
+        <div class="stat-icon">📄</div>
+        <div class="stat-value">{{ total_resumes }}</div>
+        <div class="stat-label">Resumes Uploaded</div>
+    </div>
+    <div class="stat-card" style="--accent-color: var(--green)">
+        <div class="stat-icon">🔍</div>
+        <div class="stat-value">{{ total_analyses }}</div>
+        <div class="stat-label">Analyses Run</div>
+    </div>
+    <div class="stat-card" style="--accent-color: var(--purple)">
+        <div class="stat-icon">⭐</div>
+        <div class="stat-value">{{ avg_score }}%</div>
+        <div class="stat-label">Avg. Score</div>
+    </div>
+    <div class="stat-card" style="--accent-color: var(--amber)">
+        <div class="stat-icon">🤖</div>
+        <div class="stat-value">phi</div>
+        <div class="stat-label">Active Model</div>
+    </div>
+</div>
+
+<!-- Main content: Recent + Quick Upload -->
+<div class="grid-2 gap-3">
+    <!-- Recent Analyses -->
+    <div class="card card-glow">
+        <div class="section-header">
+            <div>
+                <div class="section-title">Recent</div>
+                <h3 style="font-size:1.1rem;">Latest Analyses</h3>
+            </div>
+            <a href="{% url 'analysis_list' %}" class="btn btn-outline" style="font-size:0.78rem; padding:0.4rem 0.8rem;">View All →</a>
+        </div>
+
+        {% if recent_analyses %}
+            {% for result in recent_analyses %}
+            <div class="analysis-row">
+                <div>
+                    <div class="analysis-name">
+                        {% if result.candidate_name %}{{ result.candidate_name }}{% else %}{{ result.resume.original_filename|truncatechars:30 }}{% endif %}
+                    </div>
+                    <div class="analysis-role">
+                        {{ result.current_role|default:"—" }} · {{ result.created_at|timesince }} ago
+                    </div>
+                </div>
+                <div>
+                    {% if result.overall_score %}
+                        <div class="score-pill grade-{{ result.get_score_grade|lower }}">
+                            {{ result.overall_score|floatformat:0 }}
+                        </div>
+                    {% else %}
+                        <span class="text-muted text-xs font-mono">—</span>
+                    {% endif %}
+                </div>
+                <div>
+                    {% with rec=result.hiring_recommendation %}
+                        {% if rec == 'strong_yes' %}<span class="badge badge-green">Strong Yes</span>
+                        {% elif rec == 'yes' %}<span class="badge badge-blue">Yes</span>
+                        {% elif rec == 'maybe' %}<span class="badge badge-amber">Maybe</span>
+                        {% elif rec == 'no' %}<span class="badge badge-red">No</span>
+                        {% elif rec == 'strong_no' %}<span class="badge badge-red">Strong No</span>
+                        {% else %}<span class="badge" style="background:var(--surface-2);color:var(--text-muted);">—</span>
+                        {% endif %}
+                    {% endwith %}
+                </div>
+                <div>
+                    <a href="{% url 'analysis_detail' result.id %}" class="btn btn-outline" style="font-size:0.75rem; padding:0.3rem 0.65rem;">View</a>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="text-align:center; padding:3rem 1rem;">
+                <div style="font-size:2.5rem; margin-bottom:0.75rem; opacity:0.4;">📭</div>
+                <div style="color:var(--text-muted); font-size:0.85rem;">No analyses yet. Upload a resume to get started.</div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Quick Upload -->
+    <div>
+        <div class="quick-panel mb-2">
+            <div class="section-title">Quick Action</div>
+            <h3 style="font-size:1.1rem; margin-bottom:1.25rem;">Drop & Analyze</h3>
+
+            <div class="drop-zone" id="quickDrop" onclick="window.location.href='{% url 'upload_resume' %}'">
+                <div class="drop-icon">📎</div>
+                <div class="drop-text"><strong>Click to upload</strong> or drag & drop</div>
+                <div class="drop-formats">PDF · DOCX · TXT · Max 10MB</div>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-item"><span class="fi">✦</span> Skill Extraction</div>
+                <div class="feature-item"><span class="fi">✦</span> Score & Grade</div>
+                <div class="feature-item"><span class="fi">✦</span> Gap Analysis</div>
+                <div class="feature-item"><span class="fi">✦</span> Hire Recommendation</div>
+                <div class="feature-item"><span class="fi">✦</span> Interview Questions</div>
+                <div class="feature-item"><span class="fi">✦</span> JD Matching</div>
+            </div>
+        </div>
+
+        <!-- How it works -->
+        <div class="card">
+            <div class="section-title">Workflow</div>
+            <h3 style="font-size:1rem; margin-bottom:1rem;">How It Works</h3>
+            <div style="display:flex; flex-direction:column; gap:0.85rem;">
+                {% for step in "123"|make_list %}
+                <div style="display:flex; align-items:flex-start; gap:0.75rem;">
+                    <div style="width:26px; height:26px; border-radius:6px; background:var(--accent-glow); border:1px solid rgba(0,212,255,0.3); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:0.72rem; color:var(--accent); flex-shrink:0;">{{ step }}</div>
+                    <div style="font-size:0.82rem; color:var(--text-dim); padding-top:3px;">
+                        {% if step == "1" %}Upload PDF, DOCX, or TXT resume file{% endif %}
+                        {% if step == "2" %}Optionally add job description for targeted analysis{% endif %}
+                        {% if step == "3" %}phi model analyzes and returns detailed scoring & recommendations{% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const dz = document.getElementById('quickDrop');
+    ['dragover', 'dragenter'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.add('dragover'); }));
+    ['dragleave', 'dragend'].forEach(e => dz.addEventListener(e, () => dz.classList.remove('dragover')));
+    dz.addEventListener('drop', ev => {
+        ev.preventDefault();
+        dz.classList.remove('dragover');
+        if (ev.dataTransfer.files.length) {
+            window.location.href = '{% url "upload_resume" %}';
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,480 @@
+{% extends "analyzer/base.html" %}
+{% block title %}All Analyses — ResumeIQ{% endblock %}
+
+{% block extra_css %}
+<style>
+    .page-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .filter-input {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.5rem 1rem;
+        color: var(--text);
+        font-size: 0.85rem;
+        font-family: var(--font-body);
+        outline: none;
+        transition: border-color 0.2s;
+        min-width: 240px;
+    }
+
+    .filter-input:focus { border-color: var(--accent); }
+    .filter-input::placeholder { color: var(--text-muted); }
+
+    .filter-select {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.5rem 0.85rem;
+        color: var(--text);
+        font-size: 0.82rem;
+        font-family: var(--font-mono);
+        outline: none;
+        cursor: pointer;
+    }
+
+    /* Table */
+    .analyses-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .analyses-table thead th {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--text-muted);
+        padding: 0.6rem 1rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+    }
+
+    .analyses-table tbody tr {
+        transition: background 0.15s;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .analyses-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+    .analyses-table tbody tr:last-child td { border-bottom: none; }
+
+    .analyses-table td {
+        padding: 0.9rem 1rem;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .candidate-cell { display: flex; align-items: center; gap: 0.75rem; }
+
+    .candidate-avatar {
+        width: 36px; height: 36px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--surface-2), var(--border-2));
+        display: flex; align-items: center; justify-content: center;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: var(--accent);
+        flex-shrink: 0;
+        border: 1px solid var(--border);
+    }
+
+    .candidate-name-cell {
+        font-weight: 600;
+        font-size: 0.88rem;
+        color: var(--text);
+        line-height: 1.2;
+    }
+
+    .candidate-file {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 160px;
+    }
+
+    .score-bar-cell { min-width: 120px; }
+
+    .score-val {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 4px;
+    }
+
+    .score-num {
+        font-family: var(--font-display);
+        font-size: 0.9rem;
+        font-weight: 700;
+    }
+
+    .score-g { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
+
+    .rec-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0.22rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        white-space: nowrap;
+    }
+
+    .rec-strong_yes { background: rgba(0,229,160,0.1); color: var(--green); border: 1px solid rgba(0,229,160,0.25); }
+    .rec-yes { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.25); }
+    .rec-maybe { background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.25); }
+    .rec-no { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.25); }
+    .rec-strong_no { background: rgba(127,29,29,0.2); color: #fca5a5; border: 1px solid rgba(248,113,113,0.2); }
+
+    .action-cell { display: flex; align-items: center; gap: 0.4rem; }
+
+    /* Empty state */
+    .empty-state {
+        text-align: center;
+        padding: 5rem 2rem;
+    }
+
+    .empty-icon { font-size: 3.5rem; opacity: 0.3; margin-bottom: 1rem; }
+    .empty-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .empty-sub { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+
+    /* Stats row */
+    .mini-stats {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .mini-stat {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.6rem 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8rem;
+    }
+
+    .mini-stat-val {
+        font-family: var(--font-display);
+        font-weight: 700;
+        color: var(--accent);
+    }
+
+    .mini-stat-label { color: var(--text-muted); }
+
+    /* Sortable header */
+    .sortable {
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .sortable:hover { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="section-title">History</div>
+        <h1 style="font-size:2rem; margin-bottom:0.3rem;">All Analyses</h1>
+        <p class="text-dim text-sm">Complete history of resume analyses run through phi model.</p>
+    </div>
+    <a href="{% url 'upload_resume' %}" class="btn btn-primary">
+        <span>🚀</span> New Analysis
+    </a>
+</div>
+
+<!-- Mini Stats -->
+{% if analyses %}
+<div class="mini-stats">
+    <div class="mini-stat">
+        <span>📋</span>
+        <span class="mini-stat-val">{{ analyses|length }}</span>
+        <span class="mini-stat-label">Total Analyses</span>
+    </div>
+    <div class="mini-stat">
+        <span>✅</span>
+        <span class="mini-stat-val" id="strongYesCount">—</span>
+        <span class="mini-stat-label">Strong Yes</span>
+    </div>
+    <div class="mini-stat">
+        <span>📊</span>
+        <span class="mini-stat-val" id="avgScoreDisplay">—</span>
+        <span class="mini-stat-label">Avg Score</span>
+    </div>
+    <div class="mini-stat">
+        <span>🤖</span>
+        <span class="mini-stat-val">phi</span>
+        <span class="mini-stat-label">Model Used</span>
+    </div>
+</div>
+{% endif %}
+
+<!-- Filter bar -->
+<div class="filter-bar">
+    <input type="text" class="filter-input" id="searchInput" placeholder="🔍  Search by name, role, skills...">
+    <select class="filter-select" id="recFilter">
+        <option value="">All Recommendations</option>
+        <option value="strong_yes">Strong Yes</option>
+        <option value="yes">Yes</option>
+        <option value="maybe">Maybe</option>
+        <option value="no">No</option>
+        <option value="strong_no">Strong No</option>
+    </select>
+    <select class="filter-select" id="sortFilter">
+        <option value="date_desc">Newest First</option>
+        <option value="date_asc">Oldest First</option>
+        <option value="score_desc">Highest Score</option>
+        <option value="score_asc">Lowest Score</option>
+    </select>
+    <span class="text-muted text-xs font-mono" id="resultCount"></span>
+</div>
+
+<!-- Table -->
+<div class="card" style="padding:0; overflow:hidden;">
+    {% if analyses %}
+    <table class="analyses-table" id="analysesTable">
+        <thead>
+            <tr>
+                <th>Candidate</th>
+                <th>Role</th>
+                <th class="sortable" data-col="score">Score ↕</th>
+                <th>Recommendation</th>
+                <th>Skills</th>
+                <th>Job Match</th>
+                <th class="sortable" data-col="date">Date ↕</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            {% for result in analyses %}
+            <tr class="analysis-row-item"
+                data-name="{{ result.candidate_name|lower }}"
+                data-role="{{ result.current_role|lower }}"
+                data-rec="{{ result.hiring_recommendation }}"
+                data-score="{{ result.overall_score|default:0 }}"
+                data-date="{{ result.created_at|date:'U' }}">
+
+                <!-- Candidate -->
+                <td>
+                    <div class="candidate-cell">
+                        <div class="candidate-avatar">
+                            {% if result.candidate_name %}{{ result.candidate_name|slice:":1"|upper }}{% else %}?{% endif %}
+                        </div>
+                        <div>
+                            <div class="candidate-name-cell">
+                                {% if result.candidate_name %}{{ result.candidate_name }}{% else %}Unknown{% endif %}
+                            </div>
+                            <div class="candidate-file">{{ result.resume.original_filename|truncatechars:28 }}</div>
+                        </div>
+                    </div>
+                </td>
+
+                <!-- Role -->
+                <td>
+                    <span style="font-size:0.82rem; color:var(--text-dim);">
+                        {{ result.current_role|default:"—"|truncatechars:30 }}
+                    </span>
+                    {% if result.years_of_experience %}
+                    <div style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-mono);">{{ result.years_of_experience }}y exp</div>
+                    {% endif %}
+                </td>
+
+                <!-- Score -->
+                <td class="score-bar-cell">
+                    {% if result.overall_score %}
+                    <div class="score-val">
+                        <span class="score-num" style="color:{% if result.overall_score >= 85 %}var(--green){% elif result.overall_score >= 70 %}var(--accent){% elif result.overall_score >= 55 %}var(--amber){% else %}var(--red){% endif %}">
+                            {{ result.overall_score|floatformat:0 }}%
+                        </span>
+                        <span class="score-g">{{ result.get_score_grade }}</span>
+                    </div>
+                    <div class="progress-bar" style="height:4px;">
+                        <div class="progress-fill" style="width:{{ result.overall_score|floatformat:0 }}%; background:{% if result.overall_score >= 85 %}var(--green){% elif result.overall_score >= 70 %}var(--accent){% elif result.overall_score >= 55 %}var(--amber){% else %}var(--red){% endif %};"></div>
+                    </div>
+                    {% else %}
+                    <span class="text-muted font-mono" style="font-size:0.8rem;">—</span>
+                    {% endif %}
+                </td>
+
+                <!-- Recommendation -->
+                <td>
+                    {% if result.hiring_recommendation %}
+                    <span class="rec-badge rec-{{ result.hiring_recommendation }}">
+                        {% if result.hiring_recommendation == 'strong_yes' %}✅ Strong Yes
+                        {% elif result.hiring_recommendation == 'yes' %}👍 Yes
+                        {% elif result.hiring_recommendation == 'maybe' %}🤔 Maybe
+                        {% elif result.hiring_recommendation == 'no' %}👎 No
+                        {% elif result.hiring_recommendation == 'strong_no' %}❌ Strong No
+                        {% endif %}
+                    </span>
+                    {% else %}
+                    <span class="text-muted text-xs">—</span>
+                    {% endif %}
+                </td>
+
+                <!-- Skills preview -->
+                <td>
+                    <div style="display:flex; flex-wrap:wrap; gap:3px; max-width:180px;">
+                        {% if result.skills %}
+                            {% with skills_preview=result.skills %}
+                                <span class="tag" style="padding:0.15rem 0.4rem; font-size:0.68rem;">
+                                    {{ skills_preview|truncatechars:40 }}
+                                </span>
+                            {% endwith %}
+                        {% else %}
+                            <span class="text-muted text-xs">—</span>
+                        {% endif %}
+                    </div>
+                </td>
+
+                <!-- Job match -->
+                <td>
+                    {% if result.job_description %}
+                    <span class="badge badge-purple" style="font-size:0.68rem;">
+                        💼 {{ result.job_description.title|truncatechars:20 }}
+                    </span>
+                    {% else %}
+                    <span class="text-muted text-xs font-mono">General</span>
+                    {% endif %}
+                </td>
+
+                <!-- Date -->
+                <td>
+                    <div style="font-size:0.8rem; color:var(--text-dim);">{{ result.created_at|date:"M d, Y" }}</div>
+                    <div style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-mono);">{{ result.created_at|date:"H:i" }}</div>
+                </td>
+
+                <!-- Actions -->
+                <td>
+                    <div class="action-cell">
+                        <a href="{% url 'analysis_detail' result.id %}" class="btn btn-outline" style="font-size:0.72rem; padding:0.3rem 0.65rem;">
+                            View
+                        </a>
+                        <form method="POST" action="{% url 'delete_analysis' result.id %}" style="display:inline;" onsubmit="return confirm('Delete this analysis permanently?')">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger" style="font-size:0.72rem; padding:0.3rem 0.55rem;" title="Delete">🗑</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- No results after filter -->
+    <div id="noFilterResults" style="display:none; text-align:center; padding:3rem; color:var(--text-muted); font-size:0.85rem;">
+        No analyses match your filter criteria.
+    </div>
+
+    {% else %}
+    <!-- Empty state -->
+    <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <div class="empty-title">No Analyses Yet</div>
+        <div class="empty-sub">Upload a resume to run your first AI-powered analysis with phi.</div>
+        <a href="{% url 'upload_resume' %}" class="btn btn-primary">
+            <span>🚀</span> Analyze First Resume
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Compute and display mini-stats
+    const rows = document.querySelectorAll('.analysis-row-item');
+    let strongYes = 0, scoreSum = 0, scoreCount = 0;
+
+    rows.forEach(row => {
+        if (row.dataset.rec === 'strong_yes') strongYes++;
+        const score = parseFloat(row.dataset.score);
+        if (score > 0) { scoreSum += score; scoreCount++; }
+    });
+
+    const strongYesEl = document.getElementById('strongYesCount');
+    const avgEl = document.getElementById('avgScoreDisplay');
+    if (strongYesEl) strongYesEl.textContent = strongYes;
+    if (avgEl) avgEl.textContent = scoreCount ? (scoreSum / scoreCount).toFixed(1) + '%' : '—';
+
+    // Filter + sort
+    const searchInput = document.getElementById('searchInput');
+    const recFilter = document.getElementById('recFilter');
+    const sortFilter = document.getElementById('sortFilter');
+    const tableBody = document.getElementById('tableBody');
+    const noFilterResults = document.getElementById('noFilterResults');
+    const resultCount = document.getElementById('resultCount');
+
+    function applyFilters() {
+        const search = searchInput ? searchInput.value.toLowerCase() : '';
+        const rec = recFilter ? recFilter.value : '';
+        const sort = sortFilter ? sortFilter.value : 'date_desc';
+
+        let visible = Array.from(rows).filter(row => {
+            const nameMatch = row.dataset.name.includes(search) || row.dataset.role.includes(search);
+            const recMatch = !rec || row.dataset.rec === rec;
+            return nameMatch && recMatch;
+        });
+
+        // Sort
+        visible.sort((a, b) => {
+            if (sort === 'score_desc') return parseFloat(b.dataset.score) - parseFloat(a.dataset.score);
+            if (sort === 'score_asc') return parseFloat(a.dataset.score) - parseFloat(b.dataset.score);
+            if (sort === 'date_asc') return parseInt(a.dataset.date) - parseInt(b.dataset.date);
+            return parseInt(b.dataset.date) - parseInt(a.dataset.date); // date_desc default
+        });
+
+        // Hide all, show filtered+sorted
+        rows.forEach(r => r.style.display = 'none');
+        if (tableBody) {
+            visible.forEach(r => {
+                r.style.display = '';
+                tableBody.appendChild(r);
+            });
+        }
+
+        if (noFilterResults) {
+            noFilterResults.style.display = visible.length === 0 ? 'block' : 'none';
+        }
+
+        if (resultCount) {
+            resultCount.textContent = visible.length === rows.length
+                ? `${rows.length} total`
+                : `${visible.length} of ${rows.length}`;
+        }
+    }
+
+    if (searchInput) searchInput.addEventListener('input', applyFilters);
+    if (recFilter) recFilter.addEventListener('change', applyFilters);
+    if (sortFilter) sortFilter.addEventListener('change', applyFilters);
+
+    // Init count
+    if (resultCount && rows.length) resultCount.textContent = `${rows.length} total`;
+</script>
+{% endblock %}

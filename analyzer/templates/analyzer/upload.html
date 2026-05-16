@@ -1,0 +1,572 @@
+{% extends "analyzer/base.html" %}
+{% block title %}Analyze Resume — ResumeIQ{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-layout {
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    .page-header {
+        margin-bottom: 2rem;
+    }
+
+    .page-header h1 {
+        font-size: 2rem;
+        margin-bottom: 0.4rem;
+    }
+
+    .upload-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+    .upload-card-header {
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .upload-card-header .icon {
+        width: 36px; height: 36px;
+        border-radius: 8px;
+        background: var(--accent-glow);
+        border: 1px solid rgba(0,212,255,0.2);
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    .upload-card-body { padding: 1.5rem; }
+
+    /* File drop zone */
+    .file-drop-zone {
+        border: 2px dashed var(--border-2);
+        border-radius: 12px;
+        padding: 3rem 2rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.25s;
+        background: rgba(255,255,255,0.01);
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .file-drop-zone:hover,
+    .file-drop-zone.dragover {
+        border-color: var(--accent);
+        background: var(--accent-glow);
+    }
+
+    .file-drop-zone.has-file {
+        border-color: var(--green);
+        background: rgba(0,229,160,0.05);
+    }
+
+    .file-drop-zone input[type="file"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+    }
+
+    .drop-icon-lg { font-size: 3rem; margin-bottom: 1rem; }
+
+    .drop-title {
+        font-family: var(--font-display);
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+
+    .drop-subtitle {
+        font-size: 0.83rem;
+        color: var(--text-muted);
+        margin-bottom: 0.75rem;
+    }
+
+    .file-selected {
+        display: none;
+        align-items: center;
+        gap: 0.75rem;
+        background: rgba(0,229,160,0.08);
+        border: 1px solid rgba(0,229,160,0.2);
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .file-selected.visible { display: flex; }
+
+    .file-icon { font-size: 1.5rem; }
+
+    .file-info { flex: 1; min-width: 0; }
+
+    .file-name {
+        font-weight: 600;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--green);
+    }
+
+    .file-size {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+    }
+
+    /* Section divider */
+    .form-divider {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 1.5rem 0;
+    }
+
+    .form-divider::before,
+    .form-divider::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+    }
+
+    .form-divider span {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    /* Optional section toggle */
+    .optional-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem 1rem;
+        background: var(--bg-3);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        cursor: pointer;
+        margin-bottom: 1rem;
+        transition: all 0.2s;
+    }
+
+    .optional-toggle:hover { border-color: var(--border-2); }
+
+    .toggle-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-dim);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .toggle-arrow {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        transition: transform 0.2s;
+    }
+
+    .toggle-arrow.open { transform: rotate(180deg); }
+
+    .optional-fields {
+        display: none;
+        animation: fadeIn 0.2s ease;
+    }
+
+    .optional-fields.open { display: block; }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Submit btn */
+    .submit-btn {
+        width: 100%;
+        padding: 0.9rem;
+        font-size: 0.95rem;
+        font-weight: 700;
+        border-radius: 10px;
+        justify-content: center;
+        font-family: var(--font-display);
+        letter-spacing: 0.02em;
+    }
+
+    /* Tips sidebar */
+    .tips-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        position: sticky;
+        top: 80px;
+    }
+
+    .tips-header {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(135deg, #0d1520, #111c2e);
+    }
+
+    .tips-body { padding: 1.25rem; }
+
+    .tip-item {
+        display: flex;
+        gap: 0.75rem;
+        margin-bottom: 1.1rem;
+        padding-bottom: 1.1rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .tip-item:last-child {
+        margin-bottom: 0;
+        padding-bottom: 0;
+        border-bottom: none;
+    }
+
+    .tip-num {
+        width: 24px; height: 24px;
+        border-radius: 6px;
+        background: var(--accent-glow);
+        border: 1px solid rgba(0,212,255,0.2);
+        color: var(--accent);
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .tip-text {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        line-height: 1.5;
+    }
+
+    .tip-text strong { color: var(--text); }
+
+    /* Error display */
+    .form-error {
+        font-size: 0.78rem;
+        color: var(--red);
+        margin-top: 0.3rem;
+        font-family: var(--font-mono);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="section-title">Analysis Engine</div>
+    <h1>Analyze Resume</h1>
+    <p class="text-dim text-sm">Upload a resume and let phi model extract insights, score candidates, and generate recommendations.</p>
+</div>
+
+<div class="upload-layout">
+    <!-- Main Form -->
+    <div>
+        <form id="uploadForm" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="upload-card">
+                <div class="upload-card-header">
+                    <div class="icon">📄</div>
+                    <div>
+                        <div style="font-weight:700; font-size:0.95rem;">Resume File</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted);">PDF, DOCX, or TXT</div>
+                    </div>
+                </div>
+                <div class="upload-card-body">
+                    <!-- Drop Zone -->
+                    <div class="file-drop-zone" id="dropZone">
+                        <input type="file" name="resume_file" id="resumeFile" accept=".pdf,.docx,.txt" required>
+                        <div class="drop-icon-lg" id="dropIcon">📎</div>
+                        <div class="drop-title" id="dropTitle">Drop your resume here</div>
+                        <div class="drop-subtitle">or click to browse files</div>
+                        <div>
+                            <span class="badge badge-blue">PDF</span>
+                            <span class="badge badge-blue">DOCX</span>
+                            <span class="badge badge-blue">TXT</span>
+                        </div>
+                    </div>
+
+                    <!-- File selected indicator -->
+                    <div class="file-selected" id="fileSelected">
+                        <div class="file-icon" id="fileTypeIcon">📄</div>
+                        <div class="file-info">
+                            <div class="file-name" id="fileName">—</div>
+                            <div class="file-size" id="fileSize">—</div>
+                        </div>
+                        <button type="button" class="btn btn-outline" style="font-size:0.75rem; padding:0.3rem 0.6rem;" onclick="clearFile()">✕ Remove</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Job Context -->
+            <div class="upload-card" style="margin-top:1.25rem;">
+                <div class="upload-card-header">
+                    <div class="icon">💼</div>
+                    <div>
+                        <div style="font-weight:700; font-size:0.95rem;">Job Context</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted);">Optional — improves analysis accuracy</div>
+                    </div>
+                </div>
+                <div class="upload-card-body">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label for="jobTitle">Job Title</label>
+                            <input type="text" name="job_title" id="jobTitle" class="form-input" placeholder="e.g. Senior Python Developer">
+                        </div>
+                        <div class="form-group">
+                            <label for="company">Company</label>
+                            <input type="text" name="company" id="company" class="form-input" placeholder="e.g. Google">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="requiredSkills">Required Skills</label>
+                        <input type="text" name="required_skills" id="requiredSkills" class="form-input" placeholder="Python, Django, PostgreSQL, REST API, Docker">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="experienceLevel">Experience Level Required</label>
+                        <select name="experience_level" id="experienceLevel" class="form-select">
+                            <option value="">Any Level</option>
+                            <option value="entry">Entry Level (0-2 years)</option>
+                            <option value="mid">Mid Level (2-5 years)</option>
+                            <option value="senior">Senior Level (5+ years)</option>
+                            <option value="lead">Lead / Principal</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="jobDescription">Job Description</label>
+                        <textarea name="job_description" id="jobDescription" class="form-textarea" rows="6" placeholder="Paste the full job description here for deep matching analysis...&#10;&#10;We're looking for a Senior Python Developer who..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error display -->
+            <div id="formError" class="alert alert-error" style="display:none; margin-top:1rem;"></div>
+
+            <!-- Submit -->
+            <div style="margin-top:1.25rem;">
+                <button type="submit" class="btn btn-primary submit-btn" id="submitBtn">
+                    <span id="submitIcon">🚀</span>
+                    <span id="submitText">Analyze with phi Model</span>
+                </button>
+                <div style="text-align:center; margin-top:0.75rem;">
+                    <span class="text-xs text-muted font-mono">Analysis takes 30–90 seconds depending on your machine</span>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Sidebar Tips -->
+    <div>
+        <div class="tips-card">
+            <div class="tips-header">
+                <div class="section-title" style="margin-bottom:0.25rem;">phi Model</div>
+                <h3 style="font-size:1rem;">Analysis Guide</h3>
+            </div>
+            <div class="tips-body">
+                <div class="tip-item">
+                    <div class="tip-num">1</div>
+                    <div class="tip-text"><strong>File Format</strong> — PDF works best for formatted resumes. DOCX is ideal for Word documents. TXT for plain text.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-num">2</div>
+                    <div class="tip-text"><strong>Job Description</strong> — Adding a JD enables skill gap analysis and gives a tailored match score for the role.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-num">3</div>
+                    <div class="tip-text"><strong>Required Skills</strong> — Comma-separated skills help phi identify what's missing and what's present.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-num">4</div>
+                    <div class="tip-text"><strong>Analysis Time</strong> — phi runs locally via Ollama. First run loads the model (~30s), subsequent runs are faster.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-num">5</div>
+                    <div class="tip-text"><strong>Results Include</strong> — Scores, strengths, weaknesses, interview questions, hiring recommendation & more.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Model info -->
+        <div class="card mt-2" style="padding:1.25rem;">
+            <div class="section-title">Model Info</div>
+            <div style="margin-top:0.5rem; display:flex; flex-direction:column; gap:0.6rem;">
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                    <span class="text-muted">Model</span>
+                    <span class="font-mono text-accent">phi</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                    <span class="text-muted">Provider</span>
+                    <span class="font-mono">Microsoft / Ollama</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                    <span class="text-muted">Runs</span>
+                    <span class="font-mono text-green">100% Local</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                    <span class="text-muted">Privacy</span>
+                    <span class="font-mono text-green">No Cloud</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                    <span class="text-muted">Context</span>
+                    <span class="font-mono">2K tokens</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('resumeFile');
+    const fileSelected = document.getElementById('fileSelected');
+    const fileName = document.getElementById('fileName');
+    const fileSize = document.getElementById('fileSize');
+    const fileTypeIcon = document.getElementById('fileTypeIcon');
+    const dropIcon = document.getElementById('dropIcon');
+    const dropTitle = document.getElementById('dropTitle');
+
+    const ICONS = { pdf: '📕', docx: '📘', txt: '📄' };
+
+    function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    function showFile(file) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        fileName.textContent = file.name;
+        fileSize.textContent = formatBytes(file.size) + ' · .' + ext.toUpperCase();
+        fileTypeIcon.textContent = ICONS[ext] || '📄';
+        fileSelected.classList.add('visible');
+        dropZone.classList.add('has-file');
+        dropIcon.textContent = '✅';
+        dropTitle.textContent = 'File ready';
+    }
+
+    function clearFile() {
+        fileInput.value = '';
+        fileSelected.classList.remove('visible');
+        dropZone.classList.remove('has-file');
+        dropIcon.textContent = '📎';
+        dropTitle.textContent = 'Drop your resume here';
+    }
+
+    fileInput.addEventListener('change', e => {
+        if (e.target.files[0]) showFile(e.target.files[0]);
+    });
+
+    ['dragover', 'dragenter'].forEach(e => dropZone.addEventListener(e, ev => {
+        ev.preventDefault(); dropZone.classList.add('dragover');
+    }));
+    ['dragleave', 'dragend'].forEach(e => dropZone.addEventListener(e, () => dropZone.classList.remove('dragover')));
+    dropZone.addEventListener('drop', ev => {
+        ev.preventDefault();
+        dropZone.classList.remove('dragover');
+        const files = ev.dataTransfer.files;
+        if (files.length) {
+            const dt = new DataTransfer();
+            dt.items.add(files[0]);
+            fileInput.files = dt.files;
+            showFile(files[0]);
+        }
+    });
+
+    // Form submit
+    const STEPS = [
+        'Reading resume content...',
+        'phi is extracting candidate info...',
+        'Analyzing skills and experience...',
+        'Generating recommendations...',
+        'Finalizing scores...'
+    ];
+
+    document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        if (!fileInput.files.length) {
+            showError('Please select a resume file first.');
+            return;
+        }
+
+        const btn = document.getElementById('submitBtn');
+        const submitText = document.getElementById('submitText');
+        const submitIcon = document.getElementById('submitIcon');
+
+        btn.disabled = true;
+        submitText.textContent = 'Analyzing...';
+        submitIcon.textContent = '⏳';
+
+        showLoading(STEPS[0]);
+
+        // Cycle through steps
+        let stepIdx = 0;
+        const stepInterval = setInterval(() => {
+            stepIdx = (stepIdx + 1) % STEPS.length;
+            document.getElementById('loadingStep').textContent = STEPS[stepIdx];
+        }, 8000);
+
+        const formData = new FormData(this);
+
+        try {
+            const res = await fetch('{% url "upload_resume" %}', {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-CSRFToken': formData.get('csrfmiddlewaretoken') }
+            });
+
+            const data = await res.json();
+            clearInterval(stepInterval);
+            hideLoading();
+
+            if (data.success) {
+                showToast('Analysis complete! Redirecting...', 'success');
+                setTimeout(() => window.location.href = data.redirect_url, 800);
+            } else {
+                showError(data.error || 'Analysis failed. Please try again.');
+                btn.disabled = false;
+                submitText.textContent = 'Analyze with phi Model';
+                submitIcon.textContent = '🚀';
+            }
+        } catch(err) {
+            clearInterval(stepInterval);
+            hideLoading();
+            showError('Network error: ' + err.message);
+            btn.disabled = false;
+            submitText.textContent = 'Analyze with phi Model';
+            submitIcon.textContent = '🚀';
+        }
+    });
+
+    function showError(msg) {
+        const el = document.getElementById('formError');
+        el.textContent = '⚠️ ' + msg;
+        el.style.display = 'flex';
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+</script>
+{% endblock %}
